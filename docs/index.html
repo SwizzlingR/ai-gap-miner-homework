@@ -65,9 +65,9 @@
 
   <section class="card" id="inputSection" role="tabpanel" aria-labelledby="tab-inputSection">
     <h2 id="inputTitle">文献输入</h2>
-<div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="选择或拖拽多个 PDF 文件" aria-describedby="uploadHint"><div class="dropzone-icon" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19 3H8a2 2 0 0 0-2 2v22a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V10L19 3Z"/><path d="M19 3v7h7M16 23V14m-4 4 4-4 4 4"/></svg></div><div class="dropzone-title">点击上传文件</div><div class="dropzone-subtitle">或将多个 PDF 拖拽到这里</div><div class="dropzone-hint" id="uploadHint">支持一次上传多个文件 · 最多 60 篇 · 单篇 ≤50MB · 总量 ≤300MB</div></div><input type="file" id="fileInput" multiple accept=".pdf,application/pdf" hidden>
+<div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="选择或拖拽多个 PDF 文件" aria-describedby="uploadHint"><div class="dropzone-icon" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19 3H8a2 2 0 0 0-2 2v22a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V10L19 3Z"/><path d="M19 3v7h7M16 23V14m-4 4 4-4 4 4"/></svg></div><div class="dropzone-title">点击上传文件</div><div class="dropzone-subtitle">或将多个 PDF 拖拽到这里</div><div class="dropzone-hint" id="uploadHint">支持一次上传多个文件 · 最多 60 篇 · 单篇 ≤50MB · 总量 ≤300MB</div></div><input type="file" id="fileInput" disabled multiple accept=".pdf,application/pdf" hidden>
     <div class="row upload-actions">
-      <button class="btn ghost" id="sampleBtn" type="button">
+      <button class="btn ghost" id="sampleBtn" type="button" disabled>
         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 1.4 4.6L18 9l-4.6 1.4L12 15l-1.4-4.6L6 9l4.6-1.4z"/><path d="m18.5 15 .7 2.3 2.3.7-2.3.7-.7 2.3-.7-2.3-2.3-.7 2.3-.7z"/></svg>
         使用示例包
       </button>
