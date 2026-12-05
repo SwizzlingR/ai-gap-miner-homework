@@ -136,7 +136,13 @@
   </div>
 
   <section class="results" id="resultsSection" hidden>
-    <div class="card">
+    <nav class="workflow-tabs result-tabs" role="tablist" aria-label="分析报告内容">
+<button type="button" id="result-tab-summaryCard" role="tab" aria-controls="summaryCard" aria-selected="true" tabindex="0" data-result-panel="summaryCard">分析结果</button>
+<button type="button" id="result-tab-gapsCard" role="tab" aria-controls="gapsCard" aria-selected="false" tabindex="-1" data-result-panel="gapsCard">研究缺口</button>
+<button type="button" id="result-tab-topicsCard" role="tab" aria-controls="topicsCard" aria-selected="false" tabindex="-1" data-result-panel="topicsCard">研究题目建议</button>
+<button type="button" id="result-tab-failCard" role="tab" aria-controls="failCard" aria-selected="false" tabindex="-1" data-result-panel="failCard">解析失败清单</button>
+</nav>
+<div class="card" id="summaryCard" role="tabpanel" aria-labelledby="result-tab-summaryCard">
       <div class="row between section-head">
         <div>
           <h2>分析结果</h2>
@@ -151,19 +157,19 @@
       <p class="small" id="resultNote"></p>
     </div>
 
-    <div class="card" id="gapsCard">
+    <div class="card" id="gapsCard" role="tabpanel" aria-labelledby="result-tab-gapsCard" hidden>
       <h2>研究缺口</h2>
       <p class="hint">每类最多展示 6 条，默认先看前 3 条；G2/G4 为候选，需人工核对。所有证据均来自本批 PDF 的逐字原文。</p>
       <div id="gapBlocks"></div>
     </div>
 
-    <div class="card" id="topicsCard">
+    <div class="card" id="topicsCard" role="tabpanel" aria-labelledby="result-tab-topicsCard" hidden>
       <h2>研究题目建议</h2>
       <p class="hint">每个题目对应一条缺口并复用其证据链；题目为候选，工具不对选题价值作保证。</p>
       <div class="topics-grid" id="topicsGrid"></div>
     </div>
 
-    <div class="card" id="failCard">
+    <div class="card" id="failCard" role="tabpanel" aria-labelledby="result-tab-failCard" hidden>
       <h2>解析失败清单</h2>
       <p class="hint">单篇失败不影响整批；扫描件需要 OCR，本版不支持。</p>
       <div id="failList"></div>
@@ -186,5 +192,6 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script type="module" src="./boot.js"></script>
+<script src="./result-tabs.js"></script>
 </body>
 </html>

@@ -216,6 +216,12 @@ mark.hl{background:#fff1b8;padding:1px 2px;border-radius:3px;box-decoration-brea
 .history-rail {display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box;}
 .history-list {min-height:0;overflow-y:auto;flex:1;padding-bottom:4px;}
 .history-head,.history-rail>h2,.history-hint,.history-empty {flex-shrink:0;}
+
+/* Four horizontal result tabs, independent of the input workflow. */
+.result-tabs { margin: 0 0 16px; }
+.result-tabs [role=tab] { min-height: 48px; }
+#resultsSection [role=tabpanel][hidden] { display:none !important; }
+@media(max-width:600px) { .result-tabs { gap:2px; padding:4px; } .result-tabs [role=tab] { font-size:12px; padding:10px 3px; line-height:1.5; } }
 </style>
 </head>
 <body>
@@ -311,7 +317,13 @@ mark.hl{background:#fff1b8;padding:1px 2px;border-radius:3px;box-decoration-brea
 
   <section class="results" id="resultsSection" aria-labelledby="resTitle">
     <div class="demo-banner" id="demoBanner">当前为原型演示结果：缺口、题目与证据来自内置示例，不代表所选文献。</div>
-    <div class="card">
+    <nav class="workflow-tabs result-tabs" role="tablist" aria-label="分析报告内容">
+<button type="button" id="result-tab-summaryCard" role="tab" aria-controls="summaryCard" aria-selected="true" tabindex="0" data-result-panel="summaryCard">分析结果</button>
+<button type="button" id="result-tab-gapsCard" role="tab" aria-controls="gapsCard" aria-selected="false" tabindex="-1" data-result-panel="gapsCard">研究缺口</button>
+<button type="button" id="result-tab-topicsCard" role="tab" aria-controls="topicsCard" aria-selected="false" tabindex="-1" data-result-panel="topicsCard">研究题目建议</button>
+<button type="button" id="result-tab-failCard" role="tab" aria-controls="failCard" aria-selected="false" tabindex="-1" data-result-panel="failCard">解析失败清单</button>
+</nav>
+<div class="card" id="summaryCard" role="tabpanel" aria-labelledby="result-tab-summaryCard">
       <div class="row between" style="align-items:flex-start">
         <div>
           <h2 id="resTitle" style="margin-bottom:2px">分析结果</h2>
@@ -326,19 +338,19 @@ mark.hl{background:#fff1b8;padding:1px 2px;border-radius:3px;box-decoration-brea
       <p class="small" id="resultNote"></p>
     </div>
 
-    <div class="card" id="gapsCard">
+    <div class="card" id="gapsCard" role="tabpanel" aria-labelledby="result-tab-gapsCard" hidden>
       <h2>研究缺口</h2>
       <p class="hint">每类最多展示 6 条，默认先看前 3 条；G2/G4 为候选，需人工核对。</p>
       <div id="gapBlocks"></div>
     </div>
 
-    <div class="card" id="topicsCard">
+    <div class="card" id="topicsCard" role="tabpanel" aria-labelledby="result-tab-topicsCard" hidden>
       <h2>研究题目建议</h2>
       <p class="hint">每个题目对应一条缺口，复用其证据链；工具不对选题价值作保证。</p>
       <div class="topics-grid" id="topicsGrid"></div>
     </div>
 
-    <div class="card" id="failCard">
+    <div class="card" id="failCard" role="tabpanel" aria-labelledby="result-tab-failCard" hidden>
       <h2>解析失败清单</h2>
       <p class="hint">单篇失败不影响整批；扫描件需要 OCR，本版不支持。</p>
       <div id="failList"></div>
@@ -1188,6 +1200,32 @@ mark.hl{background:#fff1b8;padding:1px 2px;border-radius:3px;box-decoration-brea
   renderDemoHistory();
     initFromQuery();
   });
+})();
+</script>
+<script>
+(function () {
+  var ids = ['summaryCard', 'gapsCard', 'topicsCard', 'failCard'];
+  var tabs = Array.from(document.querySelectorAll('[data-result-panel]'));
+  function selectResult(id, focus) {
+    ids.forEach(function (panel) {
+      var on = panel === id;
+      document.getElementById(panel).hidden = !on;
+      var tab = document.getElementById('result-tab-' + panel);
+      tab.setAttribute('aria-selected', String(on));
+      tab.tabIndex = on ? 0 : -1;
+      if (on && focus) tab.focus();
+    });
+  }
+  tabs.forEach(function (tab, index) {
+    tab.addEventListener('click', function () { selectResult(tab.dataset.resultPanel); });
+    tab.addEventListener('keydown', function (event) {
+      var next = event.key === 'ArrowRight' ? (index + 1) % 4 : event.key === 'ArrowLeft' ? (index + 3) % 4 : event.key === 'Home' ? 0 : event.key === 'End' ? 3 : -1;
+      if (next >= 0) { event.preventDefault(); selectResult(ids[next], true); }
+    });
+  });
+  // New analysis and historical reports replace the statistics; start each at the overview.
+  new MutationObserver(function () { selectResult('summaryCard'); }).observe(document.getElementById('statGrid'), { childList: true });
+  selectResult('summaryCard');
 })();
 </script>
 </body>

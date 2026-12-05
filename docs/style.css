@@ -604,3 +604,9 @@ blockquote.ev-quote {
 .history-rail {display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box;}
 .history-list {min-height:0;overflow-y:auto;flex:1;padding-bottom:4px;}
 .history-head,.history-rail>h2,.history-hint,.history-empty {flex-shrink:0;}
+
+/* Four horizontal result tabs, independent of the input workflow. */
+.result-tabs { margin: 0 0 16px; }
+.result-tabs [role=tab] { min-height: 48px; }
+#resultsSection [role=tabpanel][hidden] { display:none !important; }
+@media(max-width:600px) { .result-tabs { gap:2px; padding:4px; } .result-tabs [role=tab] { font-size:12px; padding:10px 3px; line-height:1.5; } }
