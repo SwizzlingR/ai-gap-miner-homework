@@ -1,0 +1,1 @@
+在线版说明见仓库根README.md。PDF.js许可与固定版本记录见vendor目录。

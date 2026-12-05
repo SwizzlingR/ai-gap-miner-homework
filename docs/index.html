@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 缺口挖掘助手 · 在线版</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app-grid" id="appGrid">
+<div class="wrap">
+  <header class="hero">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M7 3.5h6.5L18 8v12.5H7z"/>
+          <path d="M13.5 3.5V8H18"/>
+          <path d="M9.5 12h6M9.5 15.5h4"/>
+          <path d="m17.5 15.5.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/>
+        </svg>
+      </div>
+      <div>
+        <h1>AI 缺口挖掘助手<span class="ver">在线版 v0.2</span></h1>
+        <p>上传多个 PDF，在浏览器内解析、抽取证据、识别四类研究缺口；文件不出本机。</p>
+      </div>
+    </div>
+    <div class="hero-badges">
+      <span class="chip"><span class="chip-dot"></span>浏览器本地分析</span>
+      <span class="chip">文件不出浏览器</span>
+    </div>
+  </header>
+
+  <section class="usage" aria-labelledby="usageTitle">
+    <div class="usage-head">
+      <span class="usage-tag">使用说明</span>
+      <span class="small">按 1 → 4 走完主线；示例包只用于演示</span>
+    </div>
+    <ol class="usage-steps">
+      <li><strong>选文献</strong>拖拽多个 PDF 到上传区，或点击选择文件；自动扫描。</li>
+      <li><strong>核对清单</strong>确认文件名/页数，勾选要分析的 PDF；默认全选。</li>
+      <li><strong>开始分析</strong>在「分析设置」点「开始分析」，等待进度完成。</li>
+      <li><strong>看结果/导出</strong>按 G1–G4 看缺口，点「查看原文」核对，最后导出 Markdown。</li>
+    </ol>
+    <p class="usage-note">
+      「使用示例包」只载入 5 篇演示文献，<b>不读取你上传的文件</b>；上传的 PDF 只在当前浏览器内解析，刷新后需重新上传。
+    </p>
+  </section>
+
+<nav class="workflow-tabs" role="tablist" aria-label="文献分析步骤">
+<button type="button" id="tab-inputSection" role="tab" aria-controls="inputSection" aria-selected="true" data-panel="inputSection">文献输入</button>
+<button type="button" id="tab-fileSection" role="tab" aria-controls="fileSection" aria-selected="false" tabindex="-1" data-panel="fileSection">文件清单</button>
+<button type="button" id="tab-settingsSection" role="tab" aria-controls="settingsSection" aria-selected="false" tabindex="-1" data-panel="settingsSection">分析设置</button>
+</nav>
+  <ol class="steps" id="steps" data-step="1">
+    <li data-n="1" class="active"><span class="n">1</span>选文献</li>
+    <li data-n="2"><span class="n">2</span>分析</li>
+    <li data-n="3"><span class="n">3</span>看结果</li>
+  </ol>
+
+  <div class="error-bar" id="errorBar" role="alert"></div>
+  <div class="error-actions" id="errorActions" hidden>
+    <button class="btn small" id="retryBtn" type="button">重试</button>
+  </div>
+
+  <section class="card" id="inputSection" role="tabpanel" aria-labelledby="tab-inputSection">
+    <h2 id="inputTitle">文献输入</h2>
+<div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="选择或拖拽多个 PDF 文件" aria-describedby="uploadHint"><div class="dropzone-icon" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19 3H8a2 2 0 0 0-2 2v22a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V10L19 3Z"/><path d="M19 3v7h7M16 23V14m-4 4 4-4 4 4"/></svg></div><div class="dropzone-title">点击上传文件</div><div class="dropzone-subtitle">或将多个 PDF 拖拽到这里</div><div class="dropzone-hint" id="uploadHint">支持一次上传多个文件 · 最多 60 篇 · 单篇 ≤50MB · 总量 ≤300MB</div></div><input type="file" id="fileInput" multiple accept=".pdf,application/pdf" hidden>
+    <div class="row upload-actions">
+      <button class="btn ghost" id="sampleBtn" type="button">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 1.4 4.6L18 9l-4.6 1.4L12 15l-1.4-4.6L6 9l4.6-1.4z"/><path d="m18.5 15 .7 2.3 2.3.7-2.3.7-.7 2.3-.7-2.3-2.3-.7 2.3-.7z"/></svg>
+        使用示例包
+      </button>
+      <span class="small" id="scanStatus">尚未上传。拖拽多个 PDF 或点击选择文件；也可使用示例包。</span>
+    </div>
+  </section>
+
+  <div class="workspace">
+  <section class="card" id="fileSection" role="tabpanel" aria-labelledby="tab-fileSection" hidden>
+    <div class="row between section-head">
+      <div>
+        <h2>文件清单</h2>
+        <p class="hint" id="folderLabel">—</p>
+      </div>
+      <div class="row">
+        <span class="small" id="selCount">已选 0 / 共 0 篇</span>
+        <button class="btn small" id="selectAllBtn" type="button">全选</button>
+        <button class="btn small" id="selectNoneBtn" type="button">全不选</button>
+        <button class="btn small" id="invertBtn" type="button">反选</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th class="col-check">选择</th>
+            <th>文件名</th>
+            <th class="col-pages">页数</th>
+            <th class="col-size">大小</th>
+            <th class="col-status">扫描状态</th>
+          </tr>
+        </thead>
+        <tbody id="fileBody"></tbody>
+      </table>
+    </div>
+    <p class="small" id="truncNote"></p>
+    <details id="excludedBox" hidden>
+      <summary>查看排除清单</summary>
+      <ul class="plain-list" id="excludedList"></ul>
+    </details>
+<div class="tab-empty" id="fileEmpty">还没有文献，请先上传PDF。 <button type="button" class="btn small" id="toInputBtn">去上传</button></div><div class="tab-next"><button type="button" class="btn primary" id="toSettingsBtn">下一步：分析设置 →</button></div>
+  </section>
+
+  <section class="card" id="settingsSection" role="tabpanel" aria-labelledby="tab-settingsSection" hidden>
+    <h2>分析设置</h2>
+    <p class="hint">至少选择1篇即可开始。PDF在浏览器内解析并用本地规则分析，不需要API Key；扫描件无文本层时会提示无法解析，在线版不提供OCR。</p>
+    <div class="row between action-row">
+      <div class="row">
+        <button class="btn primary" id="startBtn" type="button" disabled>开始分析</button>
+        <button class="btn ghost" id="clearBtn" type="button">清空重来</button>
+      </div>
+      <span class="small" id="readyHint">请先扫描并勾选文献</span>
+    </div>
+    <div class="progress-wrap" id="progressWrap" hidden>
+      <div class="row between progress-top">
+        <span class="stage-pill" id="stagePill">等待分析</span>
+        <span class="small mono" id="progressPct">0%</span>
+      </div>
+      <progress class="progress-track" id="progressBar" max="100" value="0"></progress>
+      <div class="progress-meta">
+        <span id="progressCount">已处理 0 / 0 篇</span>
+        <span id="currentFile">—</span>
+      </div>
+    </div>
+  </section>
+  </div>
+
+  <section class="results" id="resultsSection" hidden>
+    <div class="card">
+      <div class="row between section-head">
+        <div>
+          <h2>分析结果</h2>
+          <p class="hint" id="resSub">—</p>
+        </div>
+        <div class="row">
+          <button class="btn" id="exportBtn" type="button">导出 Markdown</button>
+          <button class="btn ghost" id="clearBtn2" type="button">清空重来</button>
+        </div>
+      </div>
+      <div class="stat-grid" id="statGrid"></div>
+      <p class="small" id="resultNote"></p>
+    </div>
+
+    <div class="card" id="gapsCard">
+      <h2>研究缺口</h2>
+      <p class="hint">每类最多展示 6 条，默认先看前 3 条；G2/G4 为候选，需人工核对。所有证据均来自本批 PDF 的逐字原文。</p>
+      <div id="gapBlocks"></div>
+    </div>
+
+    <div class="card" id="topicsCard">
+      <h2>研究题目建议</h2>
+      <p class="hint">每个题目对应一条缺口并复用其证据链；题目为候选，工具不对选题价值作保证。</p>
+      <div class="topics-grid" id="topicsGrid"></div>
+    </div>
+
+    <div class="card" id="failCard">
+      <h2>解析失败清单</h2>
+      <p class="hint">单篇失败不影响整批；扫描件需要 OCR，本版不支持。</p>
+      <div id="failList"></div>
+    </div>
+  </section>
+
+  <footer class="footer">本工具仅辅助定位候选缺口；结论与选题由用户判断。</footer>
+</div>
+
+  <aside class="history-rail" id="historyRail" aria-labelledby="historyTitle">
+    <div class="history-head">
+      <h2 id="historyTitle">分析记录</h2>
+      <button class="link-btn" id="clearHistoryBtn" type="button">清空</button>
+    </div>
+    <p class="history-hint">完成后自动保存，可随时回看；仅保存在当前浏览器。</p>
+    <p class="small" id="historySaveWarning" role="status"></p><ol class="history-list" id="historyList"></ol>
+    <div class="history-empty" id="historyEmpty" hidden>还没有历史报告。完成一次分析后会出现在这里。</div>
+  </aside>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="./boot.js"></script>
+</body>
+</html>
