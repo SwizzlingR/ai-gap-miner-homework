@@ -10,9 +10,9 @@
 
   var FAILURE_LABELS = {
     parse_error: "PDF 解析失败（可能损坏）",
-    no_text: "无文本层（扫描件；静态版不做 OCR）",
+    no_text: "无文本层（扫描件；在线版不做 OCR）",
     too_large: "文件超过 50MB",
-    too_many_pages: "页数超过 300 页（静态版限制）"
+    too_many_pages: "页数超过 300 页"
   };
   var EMPTY = {
     G1: "本批文献未找到含『未来研究/进一步研究/局限』等线索的句子。可能原因：文献未讨论局限，或 PDF 文本层不足。",
@@ -230,7 +230,7 @@
       toast("已忽略 " + (files.length - pdfs.length) + " 个非 PDF 文件");
     }
     if (pdfs.length > MAX_DOCS) {
-      showError("静态版一次最多读取 " + MAX_DOCS + " 篇 PDF；请分批上传。");
+      showError("在线版一次最多读取 " + MAX_DOCS + " 篇 PDF；请分批上传。");
       return;
     }
     for (var i = 0; i < pdfs.length; i += 1) {
@@ -241,7 +241,7 @@
     }
     var total = pdfs.reduce(function (sum, file) { return sum + file.size; }, 0);
     if (total > MAX_TOTAL_SIZE) {
-      showError("静态版单次总量不能超过 300MB；请分批上传。");
+      showError("在线版单次总量不能超过 300MB；请分批上传。");
       return;
     }
     state.lastFiles = pdfs.slice();
@@ -308,10 +308,100 @@
     state.processing = false;
     setFileList();
     if (!state.docs.some(function (doc) { return doc.status === "ok"; })) {
-      showError("没有可解析的 PDF。扫描件在静态版中不做 OCR；请上传有文本层的 PDF。", true);
+      showError("没有可解析的 PDF。在线版暂不提供 OCR；请上传有文本层的 PDF。", true);
     } else {
       toast("已读取 " + state.docs.length + " 个 PDF");
     }
+  }
+
+  var BACKEND_API_BASE = "https://81.70.167.12/gap";
+
+  async function apiJson(path, options) {
+    var resp = await fetch(BACKEND_API_BASE + path, options);
+    var data = null;
+    try { data = await resp.json(); } catch (error) { data = null; }
+    if (!resp.ok) {
+      var msg = data && data.error && data.error.message
+        ? data.error.message : "后端请求失败（HTTP " + resp.status + "）";
+      throw new Error(msg);
+    }
+    return data;
+  }
+
+  async function analyzeOnBackend(okDocs, report) {
+    var wanted = {};
+    okDocs.forEach(function (doc) { wanted[doc.name] = doc.id; });
+    var files = (state.lastFiles || []).filter(function (file) { return wanted[file.name]; });
+    if (!files.length) { throw new Error("找不到原始文件，请重新上传后再分析。"); }
+
+    report("上传文件到后端", 12);
+    var form = new FormData();
+    files.forEach(function (file) { form.append("files", file, file.name); });
+    var scan = await apiJson("/api/upload", { method: "POST", body: form, cache: "no-store" });
+
+    report("服务端解析中", 35);
+    var selected = (scan.docs || []).filter(function (doc) { return wanted[doc.filename]; })
+      .map(function (doc) { return doc.doc_id; });
+    if (!selected.length) { throw new Error("后端未识别所选文件。"); }
+
+    var started = await apiJson("/api/analyze", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        scan_id: scan.scan_id,
+        selected_ids: selected,
+        llm: { enabled: false }
+      }),
+      cache: "no-store"
+    });
+
+    var jobId = started.job_id;
+    var job = null;
+    while (true) {
+      job = await apiJson("/api/jobs/" + encodeURIComponent(jobId), { cache: "no-store" });
+      if (job.status === "done") { break; }
+      if (job.status === "error") {
+        var detail = job.errors && job.errors[0] && job.errors[0].message
+          ? job.errors[0].message : "未知错误";
+        throw new Error("后端分析失败：" + detail);
+      }
+      var pct = 35 + Math.round(60 * (job.total ? job.processed / job.total : 0));
+      report(job.stage || "服务端分析中", pct);
+      await new Promise(function (resolve) { setTimeout(resolve, 500); });
+    }
+
+    report("整理结果", 98);
+    var result = job.result || {};
+    var localIdByName = {};
+    okDocs.forEach(function (doc) { localIdByName[doc.name] = doc.id; });
+
+    function remapEvidence(list) {
+      (list || []).forEach(function (evidence) {
+        if (evidence && evidence.filename && localIdByName[evidence.filename]) {
+          evidence.doc_id = localIdByName[evidence.filename];
+        }
+      });
+    }
+    Object.keys(result.gaps_by_type || {}).forEach(function (type) {
+      remapEvidence(result.gaps_by_type[type]);
+    });
+    (result.topics || []).forEach(function (topic) { remapEvidence(topic.evidence); });
+    (result.failures || []).forEach(function (failure) {
+      var name = failure.rel_path || failure.filename;
+      if (name && localIdByName[name]) { failure.doc_id = localIdByName[name]; }
+    });
+
+    var pages = {};
+    (scan.docs || []).forEach(function (doc) {
+      var key = localIdByName[doc.filename] || doc.doc_id;
+      pages[key] = doc.pages || 0;
+    });
+    result.doc_pages = pages;
+    result.folder_label = state.folderLabel;
+    result.backend_used = true;
+    result.api_base = BACKEND_API_BASE;
+    result.generated_at_display = result.generated_at_display || new Date().toLocaleString("zh-CN");
+    return result;
   }
 
   async function startAnalysis() {
@@ -337,53 +427,12 @@
     setStep(2);
     updateControls();
     try {
-      var engineResult = await window.GapEngine.analyze(
-        okDocs.map(function (doc) {
-          return { id: doc.id, name: doc.name, pages: doc.pages, pageCount: doc.pageCount, size: doc.size };
-        }),
-        function (stage, pct) {
-          $("stagePill").textContent = stage;
-          $("progressPct").textContent = pct + "%";
-          $("progressBar").value = pct;
-          $("progressCount").textContent = "已处理 " + okDocs.length + " / " + okDocs.length + " 篇";
-        }
-      );
-      var gapsByType = engineResult.gaps_by_type;
-      var counts = {};
-      var gapsTotal = 0;
-      ["G1", "G2", "G3", "G4"].forEach(function (type) {
-        counts[type] = (gapsByType[type] || []).length;
-        gapsTotal += counts[type];
+      var result = await analyzeOnBackend(okDocs, function (stage, pct) {
+        $("stagePill").textContent = stage;
+        $("progressPct").textContent = pct + "%";
+        $("progressBar").value = pct;
+        $("progressCount").textContent = "已处理 " + okDocs.length + " / " + okDocs.length + " 篇";
       });
-      var failures = state.docs.filter(function (doc) { return doc.status !== "ok"; }).map(function (doc) {
-        return { doc_id: doc.id, rel_path: doc.name, filename: doc.name, reason: doc.error, message: FAILURE_LABELS[doc.error] || "解析失败" };
-      });
-      var generated = new Date();
-      var result = {
-        engine_version: "static-engine-0.1",
-        rules_version: "js-rules-0.1",
-        deps_hash: "static",
-        folder_label: state.folderLabel,
-        stats: {
-          docs_total: state.docs.length,
-          docs_ok: okDocs.length,
-          docs_failed: failures.length,
-          gaps_total: gapsTotal,
-          topics_total: (engineResult.topics || []).length,
-          elapsed_seconds: Math.round((engineResult.elapsed_ms || 0) / 100) / 10,
-          pages_total: okDocs.reduce(function (sum, doc) { return sum + doc.pageCount; }, 0),
-          ocr_docs: 0,
-          gaps_by_type: counts
-        },
-        gaps_by_type: gapsByType,
-        topics: engineResult.topics || [],
-        failures: failures,
-        warnings: engineResult.warnings || [],
-        doc_pages: okDocs.reduce(function (map, doc) { map[doc.id] = doc.pageCount; return map; }, {}),
-        generated_at_display: generated.toLocaleString("zh-CN"),
-        llm_used: false,
-        llm_status: "disabled"
-      };
       state.result = result;
       state.jobDone = true;
       state.analyzing = false;
@@ -428,8 +477,8 @@
       + (failed ? " · 分析失败" : " · 分析完成") + " · 用时 " + formatElapsed(stats.elapsed_seconds);
     renderStats(result);
     var notes = [];
-    notes.push("静态版：PDF.js + JS 规则（" + (result.rules_version || "—") + "）");
-    notes.push("文件只在当前浏览器内处理，不上传服务器");
+    notes.push("后端版：Flask + " + (result.engine_version || "—") + " / " + (result.rules_version || "—"));
+    notes.push("文件已提交到后端临时处理，任务结束后清理");
     var warnings = result.warnings || [];
     var lowText = warnings.filter(function (w) { return w.code === "low_text"; }).length;
     if (lowText > 0) { notes.push("有 " + lowText + " 篇文本较少，结果可能不稳"); }
@@ -622,13 +671,13 @@
     var r = state.result;
     if (!r) { return ""; }
     var s = r.stats || {};
-    var lines = ["# AI 缺口挖掘分析报告（静态版）", "",
+    var lines = ["# AI 缺口挖掘分析报告（后端版）", "",
       "- 生成时间：" + new Date().toLocaleString("zh-CN"),
       "- 文献：" + (r.folder_label || "本次上传"),
       "- 统计：文献 " + (s.docs_total || 0) + " 篇；成功解析 " + (s.docs_ok || 0)
         + " 篇；失败 " + (s.docs_failed || 0) + " 篇；缺口 " + (s.gaps_total || 0)
         + " 条；题目 " + (s.topics_total || 0) + " 个；耗时 " + (s.elapsed_seconds || 0) + " 秒",
-      "", "> 本报告由静态版在浏览器内生成；文件未上传服务器。G2/G4 为候选，需人工核对。", ""];
+      "", "> 本报告由后端服务生成；文件仅在处理期内临时保存。G2/G4 为候选，需人工核对。", ""];
     ["G1", "G2", "G3", "G4"].forEach(function (type) {
       var gaps = r.gaps_by_type[type] || [];
       lines.push("## " + type + " " + TYPES[type].label, "");
@@ -658,7 +707,7 @@
       lines.push("");
     }
     lines.push("## 方法与局限", "",
-      "- 静态版使用 PDF.js 在浏览器内提取文本，JS 规则抽取候选缺口；未做 OCR。",
+      "- 本在线版使用后端 Flask 服务解析 PDF 并抽取候选缺口；未做 OCR。",
       "- G2 的「本批未覆盖」不代表学界未研究；G4 为候选方向差异。",
       "- 结论与选题由用户判断。", "");
     return lines.join("\n");
